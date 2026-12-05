@@ -22,9 +22,9 @@ Portal tugas kelas dengan dua area pada satu deployment Cloudflare:
 
 `data/seed.sql` berasal dari dua workbook yang diberikan:
 
-- 90 mahasiswa dari `Copy of user_ss23.xlsx`.
+- 90 mahasiswa dari kelas SS23.
 - 6 tugas lengkap dari `Rekap Tugas Mingguan SS23.xlsx`, termasuk tanggal, jenis tugas, label tautan, dan hyperlink yang memang tersedia pada Excel.
-- NIM `M0403261071` diberi role `admin`; 89 NIM lainnya diberi role `student`.
+- NIM Admin diberi role `admin`; 89 NIM lainnya diberi role `student`.
 
 **Privasi:** `data/seed.sql` berisi nama dan NIM mahasiswa. File ini tidak disajikan oleh website dan sudah dimasukkan ke `.gitignore`. Jangan unggah file seed atau workbook ke repositori publik.
 
@@ -43,7 +43,7 @@ Portal tugas kelas dengan dua area pada satu deployment Cloudflare:
 ### Admin
 
 - Login menggunakan NIM mahasiswa yang memiliki role `admin`.
-- Primary owner (`ADMIN_NIM=M0403261071`) dapat mencari mahasiswa dan mengirim undangan admin yang berlaku 24 jam.
+- Primary owner (`ADMIN_NIM=[nim_admin]`) dapat mencari mahasiswa dan mengirim undangan admin yang berlaku 24 jam.
 - Undangan menggunakan token acak sekali pakai; database hanya menyimpan hash token. Link aktivasi ditampilkan sekali kepada owner dan harus dikirim secara pribadi.
 - Primary owner dapat melihat administrator aktif, membatalkan undangan, dan mencabut akses admin tambahan. Pencabutan mengembalikan role menjadi `student`, menghapus data password admin, serta mengakhiri seluruh sesi akun tersebut.
 - Administrator tambahan dapat mengelola tugas tetapi tidak dapat mengundang atau mencabut administrator lain.
