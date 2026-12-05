@@ -1,0 +1,23 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ss23-task-portal",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2026-12-03",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "ss23-database",
+      "database_id": "dcb839f8-a22f-46d5-90ef-400d383cbed1",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vars": {
+    "ADMIN_NIM": "M0403261071"
+  }
+}
