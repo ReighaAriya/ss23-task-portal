@@ -41,6 +41,16 @@ function Brand({ compact = false }: { compact?: boolean }) {
 }
 
 function PublicPage() {
+  const checklistStorageKey = 'ss23-task-portal:finished-tasks'
+  const [finishedTaskIds, setFinishedTaskIds] = useState<string[]>(() => {
+    try {
+      const saved = window.localStorage.getItem(checklistStorageKey)
+      const parsed: unknown = saved ? JSON.parse(saved) : []
+      return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : []
+    } catch {
+      return []
+    }
+  })
   const [tasks, setTasks] = useState<Task[]>([])
   const [courses, setCourses] = useState<string[]>([])
   const [search, setSearch] = useState('')
@@ -68,6 +78,20 @@ function PublicPage() {
 
   const overdue = tasks.filter((task) => daysLeft(task.due_date) < 0).length
   const dueSoon = tasks.filter((task) => daysLeft(task.due_date) >= 0 && daysLeft(task.due_date) <= 3).length
+
+  function toggleFinished(taskId: string) {
+    setFinishedTaskIds((current) => {
+      const next = current.includes(taskId)
+        ? current.filter((id) => id !== taskId)
+        : [...current, taskId]
+      try {
+        window.localStorage.setItem(checklistStorageKey, JSON.stringify(next))
+      } catch {
+        // Keep the current session usable if browser storage is unavailable.
+      }
+      return next
+    })
+  }
 
   return (
     <div className="public-shell">
@@ -126,7 +150,7 @@ function PublicPage() {
           {!loading && !errorMessage && filteredTasks.length === 0 && <div className="empty-state"><Search size={24} /><strong>Tugas tidak ditemukan.</strong><span>Coba ubah kata kunci atau filter pencarian.</span></div>}
           {!loading && !errorMessage && filteredTasks.length > 0 && (
             <div className="task-grid">
-              {filteredTasks.map((task) => <TaskCard key={task.id} task={task} />)}
+              {filteredTasks.map((task) => <TaskCard key={task.id} task={task} finished={finishedTaskIds.includes(task.id)} onToggleFinished={toggleFinished} />)}
             </div>
           )}
         </section>
@@ -140,14 +164,15 @@ function StatCard({ icon, label, value, note, tone }: { icon: ReactNode; label: 
   return <div className="stat-card"><div className={`stat-icon ${tone}`}>{icon}</div><div className="stat-copy"><span>{label}</span><strong>{value}</strong><small>{note}</small></div></div>
 }
 
-function TaskCard({ task }: { task: Task }) {
+function TaskCard({ task, finished, onToggleFinished }: { task: Task; finished: boolean; onToggleFinished: (taskId: string) => void }) {
   const info = deadlineInfo(task.due_date)
   const DeadlineIcon = info.icon
   return (
-    <article className="task-card">
+    <article className={`task-card${finished ? ' task-card-finished' : ''}`}>
       <div className="task-card-top"><span className="course-tag">{task.course_name}</span><span className={`deadline-tag ${info.tone}`}><DeadlineIcon size={13} /> {info.label}</span></div>
-      <h3>{task.title}</h3>
+      <div className="task-title-row"><h3>{task.title}</h3>{finished && <span className="finished-badge"><CheckCircle2 size={13} /> Selesai</span>}</div>
       <div className="task-meta"><span><CalendarDays size={15} /> {formatDate(task.due_date)}</span><span className="type-meta"><Users size={15} /> {task.assignment_type}</span></div>
+      <label className="task-checklist"><input type="checkbox" checked={finished} onChange={() => onToggleFinished(task.id)} /><span className="task-checkmark" aria-hidden="true"><Check size={13} /></span><span>{finished ? 'Tandai belum selesai' : 'Tandai sebagai selesai'}</span></label>
       <div className="task-card-links">
         {task.guide_url && <a className="task-link guide-link" href={task.guide_url} target="_blank" rel="noopener noreferrer"><BookOpen size={15} /> {task.guide_label || 'Panduan pengerjaan'} <ExternalLink size={13} /></a>}
         {!task.guide_url && <span className="task-link unavailable"><BookOpen size={15} /> Panduan belum tersedia</span>}
