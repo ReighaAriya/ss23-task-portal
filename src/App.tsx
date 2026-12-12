@@ -160,7 +160,11 @@ function PublicPage() {
           {!loading && !errorMessage && visibleTasks.length === 0 && <div className="empty-state"><Search size={24} /><strong>{completedTasks.length && filteredTasks.length ? 'Semua tugas pada daftar ini sudah selesai.' : 'Tugas tidak ditemukan.'}</strong><span>{completedTasks.length && filteredTasks.length ? 'Buka daftar tugas selesai jika ingin mengembalikan tugas.' : 'Coba ubah kata kunci atau filter pencarian.'}</span></div>}
           {!loading && !errorMessage && visibleTasks.length > 0 && (
             <div className="task-grid">
+<<<<<<< HEAD
               {visibleTasks.map((task) => <TaskCard key={task.id} task={task} finished={false} onToggleFinished={toggleFinished} />)}
+=======
+              {filteredTasks.map((task) => <TaskCard key={task.id} task={task} finished={finishedTaskIds.includes(task.id)} onToggleFinished={toggleFinished} />)}
+>>>>>>> 419c10ac544b5e270d7ab18d7ad0abb9493d8453
             </div>
           )}
         </section>
