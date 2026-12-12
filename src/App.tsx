@@ -41,6 +41,16 @@ function Brand({ compact = false }: { compact?: boolean }) {
 }
 
 function PublicPage() {
+  const checklistStorageKey = 'ss23-task-portal:finished-tasks'
+  const [finishedTaskIds, setFinishedTaskIds] = useState<string[]>(() => {
+    try {
+      const saved = window.localStorage.getItem(checklistStorageKey)
+      const parsed: unknown = saved ? JSON.parse(saved) : []
+      return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : []
+    } catch {
+      return []
+    }
+  })
   const [tasks, setTasks] = useState<Task[]>([])
   const [courses, setCourses] = useState<string[]>([])
   const [search, setSearch] = useState('')
@@ -48,6 +58,7 @@ function PublicPage() {
   const [type, setType] = useState('Semua jenis')
   const [loading, setLoading] = useState(true)
   const [errorMessage, setErrorMessage] = useState('')
+  const [completedPanelOpen, setCompletedPanelOpen] = useState(false)
 
   useEffect(() => {
     Promise.all([api.tasks(), api.courses()])
@@ -65,9 +76,29 @@ function PublicPage() {
     const matchesType = type === 'Semua jenis' || task.assignment_type === type
     return matchesSearch && matchesCourse && matchesType
   }), [tasks, search, course, type])
+  const completedTasks = tasks.filter((task) => finishedTaskIds.includes(task.id))
+  const completedTaskGroups = Object.entries(completedTasks.reduce<Record<string, Task[]>>((groups, task) => {
+    ;(groups[task.course_name] ||= []).push(task)
+    return groups
+  }, {})).sort(([courseA], [courseB]) => courseA.localeCompare(courseB, 'id'))
+  const visibleTasks = filteredTasks.filter((task) => !finishedTaskIds.includes(task.id))
 
   const overdue = tasks.filter((task) => daysLeft(task.due_date) < 0).length
   const dueSoon = tasks.filter((task) => daysLeft(task.due_date) >= 0 && daysLeft(task.due_date) <= 3).length
+
+  function toggleFinished(taskId: string) {
+    setFinishedTaskIds((current) => {
+      const next = current.includes(taskId)
+        ? current.filter((id) => id !== taskId)
+        : [...current, taskId]
+      try {
+        window.localStorage.setItem(checklistStorageKey, JSON.stringify(next))
+      } catch {
+        // Keep the current session usable if browser storage is unavailable.
+      }
+      return next
+    })
+  }
 
   return (
     <div className="public-shell">
@@ -112,7 +143,10 @@ function PublicPage() {
         <section className="task-section" id="daftar-tugas">
           <div className="section-heading">
             <div><div className="eyebrow">DAFTAR PEKERJAAN</div><h2>Tugas kelas SS23</h2><p>Pilih tugas untuk melihat detail dan tautan yang tersedia.</p></div>
-            <div className="task-count"><strong>{filteredTasks.length}</strong><span>tugas ditemukan</span></div>
+            <div className="task-heading-actions">
+              <button className="button button-quiet completed-toggle" onClick={() => setCompletedPanelOpen(true)}><CheckCircle2 size={16} /> Tugas selesai <span className="completed-count">{completedTasks.length}</span></button>
+              <div className="task-count"><strong>{visibleTasks.length}</strong><span>tugas ditemukan</span></div>
+            </div>
           </div>
 
           <div className="filter-panel">
@@ -123,15 +157,21 @@ function PublicPage() {
 
           {loading ? <div className="loading-state"><LoaderCircle className="spin" size={24} /> Memuat daftar tugas...</div> : null}
           {errorMessage && <div className="empty-state error-state"><CircleAlert size={22} /><strong>Daftar tugas belum dapat dimuat.</strong><span>{errorMessage}</span></div>}
-          {!loading && !errorMessage && filteredTasks.length === 0 && <div className="empty-state"><Search size={24} /><strong>Tugas tidak ditemukan.</strong><span>Coba ubah kata kunci atau filter pencarian.</span></div>}
-          {!loading && !errorMessage && filteredTasks.length > 0 && (
+          {!loading && !errorMessage && visibleTasks.length === 0 && <div className="empty-state"><Search size={24} /><strong>{completedTasks.length && filteredTasks.length ? 'Semua tugas pada daftar ini sudah selesai.' : 'Tugas tidak ditemukan.'}</strong><span>{completedTasks.length && filteredTasks.length ? 'Buka daftar tugas selesai jika ingin mengembalikan tugas.' : 'Coba ubah kata kunci atau filter pencarian.'}</span></div>}
+          {!loading && !errorMessage && visibleTasks.length > 0 && (
             <div className="task-grid">
-              {filteredTasks.map((task) => <TaskCard key={task.id} task={task} />)}
+              {visibleTasks.map((task) => <TaskCard key={task.id} task={task} finished={false} onToggleFinished={toggleFinished} />)}
             </div>
           )}
         </section>
       </main>
       <footer className="public-footer"><div className="container footer-inner"><Brand compact /><span>Ruang Tugas SS23 · Informasi tugas kelas</span><span>© {new Date().getFullYear()}</span></div></footer>
+      {completedPanelOpen && <div className="completed-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setCompletedPanelOpen(false) }}>
+        <aside className="completed-panel" role="dialog" aria-modal="true" aria-labelledby="completed-panel-title">
+          <div className="completed-panel-header"><div><div className="eyebrow"><CheckCircle2 size={14} /> DAFTAR PRIBADI</div><h2 id="completed-panel-title">Tugas selesai</h2><p>{completedTasks.length} tugas ditandai selesai di browser ini.</p></div><button className="icon-button" onClick={() => setCompletedPanelOpen(false)} aria-label="Tutup daftar tugas selesai"><X size={19} /></button></div>
+          {completedTasks.length ? <div className="completed-list">{completedTaskGroups.map(([courseName, courseTasks]) => <section className="completed-group" key={courseName} aria-label={`Tugas selesai mata kuliah ${courseName}`}><div className="completed-group-heading"><h3>{courseName}</h3><span>{courseTasks.length} tugas</span></div>{courseTasks.map((task) => <div className="completed-item" key={task.id}><div className="completed-item-copy"><strong>{task.title}</strong><span className="completed-item-date"><CalendarDays size={13} /> {formatDate(task.due_date)}</span></div><label className="task-checklist completed-uncheck"><input type="checkbox" checked onChange={() => toggleFinished(task.id)} /><span className="task-checkmark" aria-hidden="true"><Check size={13} /></span><span>Kembalikan</span></label></div>)}</section>)}</div> : <div className="empty-state completed-empty"><CheckCircle2 size={24} /><strong>Belum ada tugas selesai.</strong><span>Tugas yang kamu centang akan muncul di sini.</span></div>}
+        </aside>
+      </div>}
     </div>
   )
 }
@@ -140,14 +180,15 @@ function StatCard({ icon, label, value, note, tone }: { icon: ReactNode; label: 
   return <div className="stat-card"><div className={`stat-icon ${tone}`}>{icon}</div><div className="stat-copy"><span>{label}</span><strong>{value}</strong><small>{note}</small></div></div>
 }
 
-function TaskCard({ task }: { task: Task }) {
+function TaskCard({ task, finished, onToggleFinished }: { task: Task; finished: boolean; onToggleFinished: (taskId: string) => void }) {
   const info = deadlineInfo(task.due_date)
   const DeadlineIcon = info.icon
   return (
-    <article className="task-card">
+    <article className={`task-card${finished ? ' task-card-finished' : ''}`}>
       <div className="task-card-top"><span className="course-tag">{task.course_name}</span><span className={`deadline-tag ${info.tone}`}><DeadlineIcon size={13} /> {info.label}</span></div>
-      <h3>{task.title}</h3>
+      <div className="task-title-row"><h3>{task.title}</h3>{finished && <span className="finished-badge"><CheckCircle2 size={13} /> Selesai</span>}</div>
       <div className="task-meta"><span><CalendarDays size={15} /> {formatDate(task.due_date)}</span><span className="type-meta"><Users size={15} /> {task.assignment_type}</span></div>
+      <label className="task-checklist"><input type="checkbox" checked={finished} onChange={() => onToggleFinished(task.id)} /><span className="task-checkmark" aria-hidden="true"><Check size={13} /></span><span>{finished ? 'Tandai belum selesai' : 'Tandai sebagai selesai'}</span></label>
       <div className="task-card-links">
         {task.guide_url && <a className="task-link guide-link" href={task.guide_url} target="_blank" rel="noopener noreferrer"><BookOpen size={15} /> {task.guide_label || 'Panduan pengerjaan'} <ExternalLink size={13} /></a>}
         {!task.guide_url && <span className="task-link unavailable"><BookOpen size={15} /> Panduan belum tersedia</span>}
